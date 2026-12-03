@@ -4,14 +4,14 @@ Run cmd as admin
 
         .\bin\windows\zookeeper-server-start.bat .\config\zookeeper.properties
 
-Run another cms as admin
+Run another cmd as admin
 2) Start broker
         cd C:\kafka_2.12-3.9.1
 
         .\bin\windows\kafka-server-start.bat .\config\server.properties
 
-Run another cms as admin
-3) Run another cms as admin
+Run another cmd as admin
+3) Run another cmd as admin
         jps
         > Kafka 
         > Jps
