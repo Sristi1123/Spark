@@ -1,0 +1,88 @@
+# Step 1: Import necessary libraries
+from pyspark.sql import SparkSession
+from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.classification import NaiveBayes
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator
+
+# Step 2: Initialize SparkSession
+spark = SparkSession.builder.getOrCreate()
+
+# Step 3: Load the Heart Disease dataset
+data = spark.read.csv(
+    "C:/Users/ASUS/Downloads/heart_disease_dataset.csv",
+    header=True,
+    inferSchema=True
+)
+
+# Display first 5 rows
+data.show(5)
+
+# Display schema
+data.printSchema()
+
+# Step 4: Define feature columns
+feature_columns = ["age","sex","cp","trestbps","chol","fbs","restecg","thalach","exang","oldpeak","slope","ca","thal"]
+
+# Step 5: Assemble all features into a single vector
+assembler = VectorAssembler(inputCols=feature_columns,outputCol="features")
+
+data_assembled = assembler.transform(data)
+
+# Select features and target
+data_final = data_assembled.select("features","target")
+
+# Rename target to label
+data_final = data_final.withColumnRenamed("target","label")
+
+# Display prepared data
+data_final.show(5, truncate=False)
+
+# Step 6: Split the dataset into training and testing data
+train_data, test_data = data_final.randomSplit( [0.7, 0.3],seed=42)
+
+print("Training Data:", train_data.count())
+print("Testing Data:", test_data.count())
+
+# Step 7: Create Naive Bayes model
+nb = NaiveBayes(featuresCol="features",labelCol="label",modelType="gaussian")
+
+# Step 8: Train the Naive Bayes model
+model = nb.fit(train_data)
+
+# Step 9: Make predictions
+predictions = model.transform(test_data)
+
+# Display predictions
+predictions.select("features", "label","prediction","probability").show(10, truncate=False)
+
+# Step 10: Evaluate the model
+
+# Accuracy
+accuracy_evaluator = MulticlassClassificationEvaluator(labelCol="label",predictionCol="prediction", metricName="accuracy")
+
+accuracy = accuracy_evaluator.evaluate(predictions)
+
+# Precision
+precision_evaluator = MulticlassClassificationEvaluator(labelCol="label",predictionCol="prediction",metricName="weightedPrecision")
+
+precision = precision_evaluator.evaluate(predictions)
+
+# Recall
+recall_evaluator = MulticlassClassificationEvaluator(labelCol="label",predictionCol="prediction",metricName="weightedRecall")
+
+recall = recall_evaluator.evaluate(predictions)
+
+# F1 Score
+f1_evaluator = MulticlassClassificationEvaluator(labelCol="label",predictionCol="prediction", metricName="f1")
+
+f1 = f1_evaluator.evaluate(predictions)
+
+# Step 11: Display results
+print("\n========== Naive Bayes Results ==========")
+print(f"Accuracy  : {accuracy:.2f}")
+print(f"Precision : {precision:.2f}")
+print(f"Recall    : {recall:.2f}")
+print(f"F1 Score  : {f1:.2f}")
+
+# Step 12: Stop SparkSession
+spark.stop()
