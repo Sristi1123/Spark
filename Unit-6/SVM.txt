@@ -1,0 +1,160 @@
+SVM CODE:
+
+# Step 1: Import necessary libraries
+
+from pyspark.sql import SparkSession
+from pyspark.ml.feature import VectorAssembler, StandardScaler
+from pyspark.ml.classification import LinearSVC
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator
+
+
+# Step 2: Initialize SparkSession
+
+spark = SparkSession.builder.getOrCreate()
+
+
+# Step 3: Load the dataset
+
+data = spark.read.csv(
+    "C:/Users/ASUS/Downloads/student_svm_dataset.csv",
+    header=True,
+    inferSchema=True
+)
+
+# Display first 5 records
+data.show(5)
+
+# Display schema
+data.printSchema()
+
+
+# Step 4: Define feature columns
+
+feature_columns = [
+    "Study_Hours",
+    "Attendance",
+    "Assignment_Score"
+]
+
+# Step 5: Assemble features into a vector
+
+assembler = VectorAssembler(
+    inputCols=feature_columns,
+    outputCol="features"
+)
+
+data_assembled = assembler.transform(data)
+
+# Select features and original target column
+data_final = data_assembled.select(
+    "features",
+    "target"
+)
+
+# Step 6: Split data into training and testing
+
+train_data, test_data = data_final.randomSplit(
+    [0.7, 0.3],
+    seed=42
+)
+
+print("Training Data:", train_data.count())
+print("Testing Data:", test_data.count())
+
+
+# Step 7: Scale the features
+
+scaler = StandardScaler(
+    inputCol="features",
+    outputCol="scaledFeatures",
+    withStd=True,
+    withMean=True
+)
+
+scaler_model = scaler.fit(train_data)
+
+train_scaled = scaler_model.transform(train_data)
+test_scaled = scaler_model.transform(test_data)
+
+
+# Step 8: Create the SVM model
+
+svm = LinearSVC(
+    featuresCol="scaledFeatures",
+    labelCol="target",
+    maxIter=100,
+    regParam=0.1
+)
+
+
+# Step 9: Train the SVM model
+
+model = svm.fit(train_scaled)
+
+
+# Step 10: Make predictions
+
+predictions = model.transform(test_scaled)
+
+# Display predictions
+predictions.select(
+    "target",
+    "prediction",
+    "rawPrediction"
+).show(10, truncate=False)
+
+
+# Step 11: Evaluate the model
+
+# Accuracy
+accuracy_evaluator = MulticlassClassificationEvaluator(
+    labelCol="target",
+    predictionCol="prediction",
+    metricName="accuracy"
+)
+
+accuracy = accuracy_evaluator.evaluate(predictions)
+
+
+# Precision
+precision_evaluator = MulticlassClassificationEvaluator(
+    labelCol="target",
+    predictionCol="prediction",
+    metricName="weightedPrecision"
+)
+
+precision = precision_evaluator.evaluate(predictions)
+
+
+# Recall
+recall_evaluator = MulticlassClassificationEvaluator(
+    labelCol="target",
+    predictionCol="prediction",
+    metricName="weightedRecall"
+)
+
+recall = recall_evaluator.evaluate(predictions)
+
+
+# F1 Score
+f1_evaluator = MulticlassClassificationEvaluator(
+    labelCol="target",
+    predictionCol="prediction",
+    metricName="f1"
+)
+
+f1 = f1_evaluator.evaluate(predictions)
+
+
+# Step 12: Display results
+
+print("\n========== SVM Results ==========")
+print(f"Accuracy  : {accuracy:.2f}")
+print(f"Precision : {precision:.2f}")
+print(f"Recall    : {recall:.2f}")
+print(f"F1 Score  : {f1:.2f}")
+
+
+# Step 13: Stop SparkSession
+
+spark.stop()
