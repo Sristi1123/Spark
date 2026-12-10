@@ -1,0 +1,66 @@
+*Code for K Means*
+
+
+from pyspark.sql import SparkSession
+from pyspark.ml.feature import VectorAssembler, StandardScaler
+from pyspark.ml.clustering import KMeans
+
+# Step 1: Create Spark session
+spark = SparkSession.builder.appName("KMeans_Student").getOrCreate()
+
+# Step 2: Load the dataset
+data = spark.read.csv(
+    "C:/Users/ASUS/Downloads/student_clustering.csv",
+    header=True,
+    inferSchema=True
+)
+
+# Step 3: Display the dataset
+data.show()
+data.printSchema()
+
+# Step 4: Combine features into a vector
+assembler = VectorAssembler(
+    inputCols=["Study_Hours", "Attendance"],
+    outputCol="features"
+)
+
+data_assembled = assembler.transform(data)
+
+# Step 5: Scale the features
+scaler = StandardScaler(
+    inputCol="features",
+    outputCol="scaledFeatures",
+    withStd=True,
+    withMean=True
+)
+
+scaler_model = scaler.fit(data_assembled)
+data_scaled = scaler_model.transform(data_assembled)
+
+# Step 6: Create the K-Means model
+kmeans = KMeans(
+    featuresCol="scaledFeatures",
+    predictionCol="cluster",
+    k=3,
+    seed=42
+)
+
+# Step 7: Train the model
+model = kmeans.fit(data_scaled)
+
+# Step 8: Assign students to clusters
+predictions = model.transform(data_scaled)
+
+# Step 9: Display the results
+predictions.select(
+    "Study_Hours",
+    "Attendance",
+    "cluster"
+).show()
+
+# Step 10: Display cluster centers
+print("Cluster Centers:")
+
+for center in model.clusterCenters():
+    print(center)

@@ -1,0 +1,80 @@
+Logistic Regression*
+
+
+from pyspark.sql import SparkSession
+from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.classification import LogisticRegression
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator
+
+# 1) Create Spark session
+spark = SparkSession.builder.getOrCreate()
+
+# 2) Load the dataset
+data = spark.read.csv(
+    "C:/Users/ASUS/Downloads/heart_disease_dataset.csv",
+    header=True,
+    inferSchema=True
+)
+
+# Display first 5 rows
+data.show(5)
+
+# Display schema
+data.printSchema()
+
+# 3) Select features and label
+
+# All columns except target are features
+feature_columns = data.columns[:-1]
+
+print("Feature columns:", feature_columns)
+
+# Combine all feature columns into a single vector column
+assembler = VectorAssembler(
+    inputCols=feature_columns,
+    outputCol="features"
+)
+
+data_2 = assembler.transform(data)
+
+# 4) Split data into training and testing sets
+
+train, test = data_2.randomSplit([0.7, 0.3])
+
+print("Training records:", train.count())
+print("Testing records:", test.count())
+
+# 5) Create Logistic Regression model
+
+lr = LogisticRegression(
+    featuresCol="features",
+    labelCol="target"
+)
+
+# 6) Train the model
+
+lr_model = lr.fit(train)
+
+# 7) Make predictions on test data
+
+lr_pred = lr_model.transform(test)
+
+# 8) Evaluate the model
+
+acc_eval = MulticlassClassificationEvaluator(
+    labelCol="target",
+    predictionCol="prediction",
+    metricName="accuracy"
+)
+
+accuracy = acc_eval.evaluate(lr_pred)
+
+print("Logistic Regression Accuracy:", accuracy)
+
+# 9) Display predictions
+
+lr_pred.select(
+    "target",
+    "prediction",
+    "probability"
+).show(10, truncate=False)

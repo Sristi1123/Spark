@@ -1,0 +1,60 @@
+*Code for Decision Tree*
+
+
+# Step 1: Import necessary libraries
+
+from pyspark.sql import SparkSession
+from pyspark.ml.feature import VectorAssembler, StringIndexer
+from pyspark.ml.classification import DecisionTreeClassifier
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator
+
+# Step 2: Initialize SparkSession
+
+spark = SparkSession.builder.appName("DecisionTree_Iris").getOrCreate()
+
+# Step 3: Load the Iris dataset
+# Assuming the dataset has columns: sepal_length, sepal_width, petal_length, petal_width, species
+
+data = spark.read.csv("C:/Users/ASUS/Downloads/iris.csv", header=True, inferSchema=True)
+data.show(5)
+
+# Step 4: Prepare the data
+# Convert the categorical 'species' column to numerical using StringIndexer
+
+indexer = StringIndexer(inputCol="species", outputCol="label")
+data_indexed = indexer.fit(data).transform(data)
+
+# Assemble feature columns into a single vector column
+
+feature_columns = ["sepal_length", "sepal_width", "petal_length", "petal_width"]
+assembler = VectorAssembler(inputCols=feature_columns, outputCol="features")
+data_assembled = assembler.transform(data_indexed)
+
+# Select only the relevant columns: 'features' and 'label'
+
+data_final = data_assembled.select("features", "label")
+data_final.show(5)
+
+# Step 5: Split the data into training and testing sets
+
+train_data, test_data = data_final.randomSplit([0.7, 0.3])
+
+# Step 6: Train the Decision Tree model
+
+dt = DecisionTreeClassifier(featuresCol="features", labelCol="label")
+model = dt.fit(train_data)
+
+# Step 7: Make predictions on the test data
+
+predictions = model.transform(test_data)
+predictions.select("features", "label", "prediction").show(10)
+
+# Step 8: Evaluate the model
+
+evaluator = MulticlassClassificationEvaluator(labelCol="label", predictionCol="prediction", metricName= "accuracy")
+accuracy = evaluator.evaluate(predictions)
+print(f"Accuracy of the Decision Tree model: {accuracy:.2f}")
+
+# Step 9: Stop the SparkSession
+
+spark.stop()
